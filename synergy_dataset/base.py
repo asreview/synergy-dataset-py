@@ -80,7 +80,7 @@ def _resolve_version(version=None):
         return version
     if SYNERGY_VERSION:
         return SYNERGY_VERSION
-    return "3.0" if SYNERGY_SET == SYNERGY_PLUS else "1.0"
+    return "3.2" if SYNERGY_SET == SYNERGY_PLUS else "1.0"
 
 
 def _get_path_raw_dataset(version=None):
