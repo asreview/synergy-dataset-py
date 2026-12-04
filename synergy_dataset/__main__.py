@@ -133,9 +133,17 @@ def _write_review_metadata(
         )
     test_names = set(TEST_SPLIT)
     all_names = test_names | {d.name for d in datasets}
-    split_lookup = {
-        name: "test" if name in test_names else "train" for name in all_names
-    }
+
+    def _split(name):
+        # SLRs with fewer than MIN_INCLUSIONS qualifying inclusions are not
+        # part of the benchmark, so they belong to neither split.
+        if name in test_names:
+            return "test"
+        if name in counts and counts[name][1] < MIN_INCLUSIONS:
+            return ""
+        return "train"
+
+    split_lookup = {name: _split(name) for name in all_names}
 
     fieldnames = [
         "key",
@@ -311,14 +319,15 @@ def build_dataset(argv):
         metadata_path = Path(args.output) / "metadata"
         metadata_path.mkdir(exist_ok=True, parents=True)
 
-        if not _reviews_csv_available():
-            if os.getenv("SYNERGY_PATH"):
+        if os.getenv("SYNERGY_PATH"):
+            if not _reviews_csv_available():
                 print(
                     f"Warning: reviews.csv not found at {_get_reviews_csv_path()}. "
                     "Continuing without additional review metadata columns."
                 )
-            else:
-                download_reviews_csv()
+        else:
+            # Also replaces a copy left over from an earlier dataset version.
+            download_reviews_csv()
         reviews_csv_path = _get_reviews_csv_path() if _reviews_csv_available() else None
 
         print("Writing review metadata")
