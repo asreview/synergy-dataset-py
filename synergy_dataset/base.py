@@ -80,7 +80,7 @@ def _resolve_version(version=None):
         return version
     if SYNERGY_VERSION:
         return SYNERGY_VERSION
-    return "3.0" if SYNERGY_SET == SYNERGY_PLUS else "1.0"
+    return "4.0" if SYNERGY_SET == SYNERGY_PLUS else "1.0"
 
 
 def _get_path_raw_dataset(version=None):
@@ -437,6 +437,10 @@ def download_reviews_csv(path=None, version=None):
     """Download the top-level reviews.csv file from dataverse, without
     downloading the full dataset zip.
 
+    An existing local copy is kept if it matches the size or checksum of
+    the file in this version, and replaced otherwise, so that upgrading to a
+    new dataset version also updates the review metadata.
+
     This is a best-effort enrichment: if the file can't be found or
     downloaded (e.g. the SYNERGY+ dataset isn't registered on dataverse
     yet), a warning is printed and None is returned instead of raising.
@@ -480,6 +484,16 @@ def download_reviews_csv(path=None, version=None):
         )
         return None
 
+    # Skip the download if the local copy already matches this version.
+    out_path = target_dir / "reviews.csv"
+    if out_path.exists():
+        expected_size = match["dataFile"].get("filesize")
+        checksum = match["dataFile"].get("checksum") or {}
+        if (
+            expected_size is not None and out_path.stat().st_size == expected_size
+        ) or _matches_checksum_modulo_newlines(out_path, checksum):
+            return out_path
+
     try:
         r = _fetch_binary_with_retry(
             f"https://dataverse.nl/api/access/datafile/{match['dataFile']['id']}"
@@ -492,7 +506,6 @@ def download_reviews_csv(path=None, version=None):
         return None
 
     target_dir.mkdir(parents=True, exist_ok=True)
-    out_path = target_dir / "reviews.csv"
     with open(out_path, "wb") as f:
         f.write(r.content)
     return out_path
